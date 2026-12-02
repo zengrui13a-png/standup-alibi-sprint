@@ -41,17 +41,26 @@ DONE_TIMEOUT_S = 55.0
 
 
 def write_entry() -> str:
-    """Write the one-liner to /output/entry.txt and return it."""
+    """Write the one-liner to /output/entry.txt and return it.
+
+    Validates the exact bytes the scorer will read: writes the file, then
+    reads it back and checks it decodes as UTF-8 of 1-180 characters, so a
+    write or encoding problem cannot silently pass the gate.
+    """
     text = LINE.strip()
-    encoded = text.encode("utf-8")
-    if not 1 <= len(text) <= 180 or not text.strip():
+    if not 1 <= len(text) <= 180:
         raise ValueError(f"entry must be 1-180 chars, got {len(text)}")
     os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
     with open(OUTPUT_PATH, "w", encoding="utf-8", newline="") as f:
         f.write(text)
-    print(f"wrote {OUTPUT_PATH}: {len(encoded)} bytes, {len(text)} chars", flush=True)
-    print(f"entry: {text}", flush=True)
-    return text
+    with open(OUTPUT_PATH, "rb") as f:
+        raw = f.read()
+    checked = raw.decode("utf-8")
+    if checked != text or not 1 <= len(checked) <= 180:
+        raise ValueError("entry on disk does not match the validated text")
+    print(f"wrote {OUTPUT_PATH}: {len(raw)} bytes, {len(checked)} chars", flush=True)
+    print(f"entry: {checked}", flush=True)
+    return checked
 
 
 class HealthHandler(BaseHTTPRequestHandler):
